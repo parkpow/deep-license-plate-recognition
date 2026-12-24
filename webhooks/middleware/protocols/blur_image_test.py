@@ -122,6 +122,7 @@ def test_blur_and_forward_success(monkeypatch, token, headers):
         (_response(500, raise_exc=requests.exceptions.HTTPError("boom")), 500),
         (requests.exceptions.ConnectionError("unreachable"), 503),
         (_response(200, {"results": []}), 502),  # no `blur.base64`
+        (_response(200, {"blur": {"base64": "!!!!"}}), 502),  # invalid base64
     ],
 )
 def test_blur_failure_forwards_nothing(monkeypatch, blur_result, expected_status):

@@ -181,10 +181,14 @@ def blur_image(
         return None, ("Blur API response missing blurred image data.", 502)
 
     try:
-        return base64.b64decode(blur_data["base64"]), None
-    except (binascii.Error, ValueError) as err:
+        # validate=True rejects invalid characters instead of silently dropping them.
+        decoded = base64.b64decode(blur_data["base64"], validate=True)
+        if not decoded:
+            raise ValueError("empty image")
+    except (binascii.Error, ValueError, TypeError) as err:
         logging.error(f"Failed to decode base64 blurred image: {err}")
         return None, ("Failed to decode blurred image from Blur API.", 502)
+    return decoded, None
 
 
 def _build_forward_files(
