@@ -244,26 +244,25 @@ def process_request(
         logging.error("WEBHOOK_URL environment variable is not set.")
         return "WEBHOOK_URL not configured.", 500
 
+    blur_kwargs: dict[str, Any] = {}
     try:
-        blur_params = get_blur_params()
-        logo = get_logo()
         send_mode = get_send_mode()
-        blur_url = get_blur_url()
-        blur_timeout = _get_timeout("BLUR_TIMEOUT", DEFAULT_BLUR_TIMEOUT)
         webhook_timeout = _get_timeout("WEBHOOK_TIMEOUT", DEFAULT_WEBHOOK_TIMEOUT)
+        # `original` never calls the Blur API, so its settings are not read.
+        if send_mode != "original":
+            blur_kwargs = {
+                "blur_url": get_blur_url(),
+                "blur_params": get_blur_params(),
+                "api_token": os.getenv("BLUR_API_TOKEN", "").strip() or None,
+                "timeout": _get_timeout("BLUR_TIMEOUT", DEFAULT_BLUR_TIMEOUT),
+                "logo": get_logo(),
+            }
     except ValueError as err:
         logging.error(f"Invalid blur middleware configuration: {err}")
         return str(err), 500
 
     files, error = _build_forward_files(
-        all_files,
-        image_fields,
-        send_mode,
-        blur_url=blur_url,
-        blur_params=blur_params,
-        api_token=os.getenv("BLUR_API_TOKEN", "").strip() or None,
-        timeout=blur_timeout,
-        logo=logo,
+        all_files, image_fields, send_mode, **blur_kwargs
     )
     if error is not None:
         return error
