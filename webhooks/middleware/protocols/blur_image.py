@@ -1,5 +1,6 @@
 import base64
 import binascii
+import copy
 import json
 import logging
 import os
@@ -26,6 +27,16 @@ DEFAULT_SEND_MODE = "blurred"
 # Image fields Stream/Snapshot webhooks use: `upload` when a single image is sent,
 # otherwise one field per image type (`plate_img_<n>` with several plates).
 IMAGE_FIELD_PATTERN = re.compile(r"^(upload|original|vehicle|plate_img(_\d+)?)$")
+
+
+def _remove_credentials(json_data: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of the webhook JSON without the sender's credentials."""
+    sanitized = copy.deepcopy(json_data)
+
+    header = sanitized.get("webhook_header")
+    if isinstance(header, dict):
+        header.pop("Authorization", None)
+    return sanitized
 
 
 def _describe_error(err: Exception, response: requests.Response | None) -> str:
@@ -267,7 +278,7 @@ def process_request(
     if error is not None:
         return error
 
-    data_payload = {"json": json.dumps(json_data)}
+    data_payload = {"json": json.dumps(_remove_credentials(json_data))}
 
     response = None
     try:
