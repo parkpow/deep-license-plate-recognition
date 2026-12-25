@@ -92,9 +92,10 @@ def _render_logo_text(text: str) -> bytes:
     size = 120
     font = ImageFont.load_default(size=size)
     # Shrink the font until the text fits the image with some margin.
-    while size > 10:
+    while True:
         left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
-        if right - left <= width * 0.9 and bottom - top <= height * 0.8:
+        fits = right - left <= width * 0.9 and bottom - top <= height * 0.8
+        if fits or size <= 10:
             break
         size -= 5
         font = ImageFont.load_default(size=size)
