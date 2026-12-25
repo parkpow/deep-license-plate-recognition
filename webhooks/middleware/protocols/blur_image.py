@@ -185,7 +185,7 @@ def blur_image(
         logging.error(f"Invalid JSON response from Blur API: {err}")
         return None, ("Invalid JSON response from Blur API.", 502)
 
-    blur_data = payload.get("blur")
+    blur_data = payload.get("blur") if isinstance(payload, dict) else None
     if not isinstance(blur_data, dict) or not blur_data.get("base64"):
         logging.error(
             "Blur API response missing 'blur.base64'. "
