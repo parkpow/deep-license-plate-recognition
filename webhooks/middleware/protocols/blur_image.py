@@ -28,6 +28,12 @@ DEFAULT_SEND_MODE = "blurred"
 IMAGE_FIELD_PATTERN = re.compile(r"^(upload|original|vehicle|plate_img(_\d+)?)$")
 
 
+def _describe_error(err: Exception, response: requests.Response | None) -> str:
+    """Describe a request error without its message, which may contain URL secrets."""
+    status = response.status_code if response is not None else "none"
+    return f"{type(err).__name__}, status: {status}"
+
+
 def _get_timeout(env_name: str, default: int) -> int:
     raw = os.getenv(env_name)
     if raw is None or raw.strip() == "":
@@ -147,8 +153,8 @@ def blur_image(
         response.raise_for_status()
     except requests.exceptions.RequestException as err:
         status_code = response.status_code if response is not None else 503
-        logging.error(f"Error calling Blur API: {err}")
-        return None, (f"Failed to blur image: {err}", status_code)
+        logging.error(f"Error calling Blur API: {_describe_error(err, response)}")
+        return None, ("Failed to blur image.", status_code)
 
     try:
         payload = response.json()
@@ -263,6 +269,6 @@ def process_request(
         )
         return "Request was successful", response.status_code
     except requests.exceptions.RequestException as err:
-        logging.error(f"Error forwarding webhook: {err}")
+        logging.error(f"Error forwarding webhook: {_describe_error(err, response)}")
         status_code = response.status_code if response is not None else 503
-        return f"Failed to process the request: {err}", status_code
+        return "Failed to process the request.", status_code
