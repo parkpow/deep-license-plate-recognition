@@ -127,6 +127,17 @@ def get_send_mode() -> str:
     return mode
 
 
+def get_blur_url() -> str:
+    """Return the Blur API URL, using the public one only when BLUR_URL is unset."""
+    url = os.getenv("BLUR_URL")
+    if url is None:
+        return DEFAULT_BLUR_URL
+    if not url.strip():
+        # An empty value must not silently send images to the public cloud.
+        raise ValueError("BLUR_URL is set but empty.")
+    return url.strip()
+
+
 def blur_image(
     image_data: bytes,
     blur_url: str,
@@ -237,6 +248,7 @@ def process_request(
         blur_params = get_blur_params()
         logo = get_logo()
         send_mode = get_send_mode()
+        blur_url = get_blur_url()
         blur_timeout = _get_timeout("BLUR_TIMEOUT", DEFAULT_BLUR_TIMEOUT)
         webhook_timeout = _get_timeout("WEBHOOK_TIMEOUT", DEFAULT_WEBHOOK_TIMEOUT)
     except ValueError as err:
@@ -247,7 +259,7 @@ def process_request(
         all_files,
         image_fields,
         send_mode,
-        blur_url=os.getenv("BLUR_URL", DEFAULT_BLUR_URL).strip() or DEFAULT_BLUR_URL,
+        blur_url=blur_url,
         blur_params=blur_params,
         api_token=os.getenv("BLUR_API_TOKEN", "").strip() or None,
         timeout=blur_timeout,
