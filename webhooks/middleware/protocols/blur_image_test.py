@@ -207,11 +207,45 @@ def test_logo_text_is_sent_as_logo_file(monkeypatch):
     assert "logo" not in blur_call.kwargs["data"]
 
 
+PLATE_MODE_RESULTS = [
+    {
+        "plate": text,
+        "candidates": [{"plate": f"{text}X", "score": 0.5}],
+        "vehicle": {"type": "Sedan"},
+    }
+    for text in ("ABC1234", "DEF5678")
+]
+VEHICLE_MODE_RESULTS = [
+    {
+        "plate": {
+            "score": 0.9,
+            "props": {
+                "plate": [{"value": text}, {"value": f"{text}X"}],
+                "region": [{"value": "br"}],
+            },
+        },
+        "vehicle": {"type": "Sedan"},
+    }
+    for text in ("ABC1234", "DEF5678")
+]
+
+
 @pytest.mark.unit
-def test_extract_plate_supports_plate_and_vehicle_modes():
-    extract = mod._extract_plate
-    assert extract({"data": {"results": []}}) == "Unknown"
-    assert extract({"data": {"results": [{"plate": "ABC1234"}]}}) == "ABC1234"
-    props = {"props": {"plate": [{"value": "DEF5678"}]}}
-    assert extract({"data": {"results": [{"plate": props}]}}) == "DEF5678"
-    assert extract({"data": {"results": [{"plate": None}]}}) == "Unknown"
+@pytest.mark.parametrize("results", [PLATE_MODE_RESULTS, VEHICLE_MODE_RESULTS])
+@pytest.mark.parametrize("webhook_status", [200, 500])
+def test_logs_contain_no_plate_text(monkeypatch, caplog, results, webhook_status):
+    failure = None
+    if webhook_status == 500:
+        failure = requests.exceptions.HTTPError("boom")
+    caplog.set_level("INFO")
+
+    _process(
+        monkeypatch,
+        {"upload": b"o"},
+        [_blur_ok(), _response(webhook_status, raise_exc=failure)],
+        {"data": {"results": results}},
+    )
+
+    assert caplog.text
+    assert "ABC1234" not in caplog.text
+    assert "DEF5678" not in caplog.text

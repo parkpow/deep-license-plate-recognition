@@ -28,22 +28,6 @@ DEFAULT_SEND_MODE = "blurred"
 IMAGE_FIELD_PATTERN = re.compile(r"^(upload|original|vehicle|plate_img(_\d+)?)$")
 
 
-def _extract_plate(json_data: dict[str, Any]) -> str:
-    """Extract plate text from supported Stream/Snapshot webhook payloads for logging."""
-    data_results = json_data.get("data", {}).get("results")
-    if not data_results:
-        return "Unknown"
-
-    first = data_results[0]
-    plate_data = first.get("plate")
-    if isinstance(plate_data, dict):
-        plate_list = plate_data.get("props", {}).get("plate")
-        if plate_list and isinstance(plate_list[0], dict):
-            return plate_list[0].get("value") or "Unknown"
-        return "Unknown"
-    return plate_data or "Unknown"
-
-
 def _get_timeout(env_name: str, default: int) -> int:
     raw = os.getenv(env_name)
     if raw is None or raw.strip() == "":
@@ -253,7 +237,6 @@ def process_request(
         logging.error(f"Invalid blur middleware configuration: {err}")
         return str(err), 500
 
-    plate = _extract_plate(json_data)
     files, error = _build_forward_files(
         all_files,
         image_fields,
@@ -276,11 +259,10 @@ def process_request(
         )
         response.raise_for_status()
         logging.info(
-            f"Vehicle: {plate}. Webhook forwarded successfully "
-            f"({send_mode}, {', '.join(image_fields)})."
+            f"Webhook forwarded successfully ({send_mode}, {', '.join(image_fields)})."
         )
         return "Request was successful", response.status_code
     except requests.exceptions.RequestException as err:
-        logging.error(f"Vehicle: {plate}. Error forwarding webhook: {err}")
+        logging.error(f"Error forwarding webhook: {err}")
         status_code = response.status_code if response is not None else 503
         return f"Failed to process the request: {err}", status_code
