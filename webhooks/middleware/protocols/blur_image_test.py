@@ -142,19 +142,39 @@ def test_webhook_failure_returns_error(monkeypatch):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("redirect_status", [301, 302, 303, 307, 308])
+def test_webhook_redirect_is_not_a_success(monkeypatch, redirect_status):
+    (_, status), post = _process(
+        monkeypatch,
+        {"upload": b"original"},
+        [_blur_ok(), _response(redirect_status)],
+    )
+    assert status == 502
+    assert post.call_args.kwargs["allow_redirects"] is False
+
+
+@pytest.mark.unit
 def test_stream_image_fields_are_blurred_and_keep_names(monkeypatch):
-    incoming = {"original": b"o", "vehicle": b"v", "plate_img_2": b"p", "video": b"x"}
-    responses = [_blur_ok(b"b1"), _blur_ok(b"b2"), _blur_ok(b"b3"), _response(200)]
+    incoming = {
+        "original": b"o",
+        "vehicle": b"v",
+        "plate_img_2": b"p",
+        "padded_plate": b"pp",
+        "video": b"x",
+    }
+    blurred = [_blur_ok(b"b1"), _blur_ok(b"b2"), _blur_ok(b"b3"), _blur_ok(b"b4")]
+    responses = [*blurred, _response(200)]
 
     (_, status), post = _process(monkeypatch, incoming, responses)
 
     assert status == 200
-    assert post.call_count == 4  # 3 images blurred (video ignored) + 1 forward
+    assert post.call_count == 5  # 4 images blurred (video ignored) + 1 forward
     files = post.call_args_list[-1].kwargs["files"]
     assert [(name, files[name][1].read()) for name in files] == [
         ("original", b"b1"),
         ("vehicle", b"b2"),
         ("plate_img_2", b"b3"),
+        ("padded_plate", b"b4"),
     ]
 
 

@@ -26,7 +26,9 @@ SEND_MODES = ("blurred", "original", "both")
 DEFAULT_SEND_MODE = "blurred"
 # Image fields Stream/Snapshot webhooks use: `upload` when a single image is sent,
 # otherwise one field per image type (`plate_img_<n>` with several plates).
-IMAGE_FIELD_PATTERN = re.compile(r"^(upload|original|vehicle|plate_img(_\d+)?)$")
+IMAGE_FIELD_PATTERN = re.compile(
+    r"^(upload|original|vehicle|(plate_img|padded_plate)(_\d+)?)$"
+)
 
 
 def _remove_credentials(json_data: dict[str, Any]) -> dict[str, Any]:
@@ -284,9 +286,18 @@ def process_request(
     response = None
     try:
         response = requests.post(
-            webhook_url, data=data_payload, files=files, timeout=webhook_timeout
+            webhook_url,
+            data=data_payload,
+            files=files,
+            timeout=webhook_timeout,
+            # A followed redirect becomes a GET without the images.
+            allow_redirects=False,
         )
         response.raise_for_status()
+        # raise_for_status() accepts 3xx, but nothing was delivered.
+        if 300 <= response.status_code < 400:
+            logging.error(f"Webhook redirected, status: {response.status_code}")
+            return "Failed to process the request.", 502
         logging.info(
             f"Webhook forwarded successfully ({send_mode}, {', '.join(image_fields)})."
         )
